@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SplitTrip Pro — Group Trip & Expense Manager</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-layout">
+        <!-- DESKTOP SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="logo-mark">ST</div>
+                <div>
+                    <div class="brand-name">SplitTrip Pro</div>
+                    <div class="brand-sub">Expense & Split OS</div>
+                </div>
+            </div>
+
+            <div class="trip-selector-card">
+                <label for="tripSelect">ACTIVE TRIP</label>
+                <select id="tripSelect" onchange="onTripChange()"></select>
+                <div id="tripDatesMeta" class="trip-meta-line"></div>
+                <button type="button" class="btn-primary full-width mt-8" onclick="openModal('tripModal')">+ New Trip</button>
+            </div>
+
+            <nav class="nav-menu">
+                <button type="button" class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+                    <span class="nav-icon">📊</span> Dashboard
+                </button>
+                <button type="button" class="nav-item" data-view="expenses" onclick="switchView('expenses')">
+                    <span class="nav-icon">🧾</span> Expenses
+                    <span id="navExpenseCount" class="nav-pill">0</span>
+                </button>
+                <button type="button" class="nav-item" data-view="members" onclick="switchView('members')">
+                    <span class="nav-icon">👥</span> Members
+                    <span id="navMemberCount" class="nav-pill">0</span>
+                </button>
+                <button type="button" class="nav-item" data-view="settle" onclick="switchView('settle')">
+                    <span class="nav-icon">🤝</span> Settle Up
+                    <span id="navSettleCount" class="nav-pill alert">0</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div id="modeIndicator" class="mode-badge">Checking Backend...</div>
+                <div class="footer-row">
+                    <button type="button" class="btn-ghost" onclick="toggleDarkMode()" id="themeBtn">🌙 Dark</button>
+                    <button type="button" class="btn-ghost" onclick="openModal('authModal')" id="authBtn">👤 Sign In</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="main-content">
+            <header class="top-header">
+                <div>
+                    <h1 id="pageTitle">Dashboard</h1>
+                    <p id="pageSubtitle" class="page-sub">Trip overview, budget progress & spending insights</p>
+                </div>
+                <div class="header-actions">
+                    <button type="button" class="btn-outline" onclick="openModal('memberModal')">+ Add Member</button>
+                    <button type="button" class="btn-primary" onclick="openAddExpenseModal()">+ Add Expense</button>
+                </div>
+            </header>
+
+            <!-- VIEW 1: DASHBOARD -->
+            <section id="view-dashboard" class="view-section active">
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <span class="kpi-label">Total Trip Spend</span>
+                        <strong id="kpiTotal" class="kpi-value">₹0.00</strong>
+                        <span id="kpiBillsSub" class="kpi-sub">0 expenses recorded</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Trip Budget</span>
+                        <strong id="kpiBudget" class="kpi-value">₹0.00</strong>
+                        <span id="kpiBudgetSub" class="kpi-sub">Remaining budget</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Per-Person Avg</span>
+                        <strong id="kpiAvg" class="kpi-value">₹0.00</strong>
+                        <span id="kpiMembersSub" class="kpi-sub">0 members</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Unsettled Dues</span>
+                        <strong id="kpiPending" class="kpi-value">₹0.00</strong>
+                        <span id="kpiPendingSub" class="kpi-sub">0 transfers needed</span>
+                    </div>
+                </div>
+
+                <div id="budgetCard" class="card">
+                    <div class="card-head">
+                        <h3>Budget Utilization</h3>
+                        <strong id="budgetPctText">0%</strong>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="budgetProgressFill" class="progress-fill" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="card">
+                        <div class="card-head">
+                            <h3>Spending by Category</h3>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head">
+                            <h3>Recent Expenses</h3>
+                            <button type="button" class="link-action" onclick="switchView('expenses')">View All →</button>
+                        </div>
+                        <div id="recentExpensesList" class="stack-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: EXPENSES -->
+            <section id="view-expenses" class="view-section">
+                <div class="card">
+                    <div class="toolbar">
+                        <div class="category-pills" id="categoryPills">
+                            <button type="button" class="pill active" data-cat="ALL" onclick="selectCategoryFilter('ALL')">All</button>
+                            <button type="button" class="pill" data-cat="Food" onclick="selectCategoryFilter('Food')">Food</button>
+                            <button type="button" class="pill" data-cat="Travel" onclick="selectCategoryFilter('Travel')">Travel</button>
+                            <button type="button" class="pill" data-cat="Stay" onclick="selectCategoryFilter('Stay')">Stay</button>
+                            <button type="button" class="pill" data-cat="Activities" onclick="selectCategoryFilter('Activities')">Activities</button>
+                            <button type="button" class="pill" data-cat="Shopping" onclick="selectCategoryFilter('Shopping')">Shopping</button>
+                            <button type="button" class="pill" data-cat="Other" onclick="selectCategoryFilter('Other')">Other</button>
+                        </div>
+                        <div class="toolbar-right">
+                            <input type="text" id="searchInput" placeholder="Search bills..." oninput="renderExpensesView()">
+                            <select id="payerFilter" onchange="renderExpensesView()">
+                                <option value="ALL">All Payers</option>
+                            </select>
+                            <button type="button" class="btn-outline" onclick="exportCSV()">Export CSV</button>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Expense</th>
+                                    <th>Category</th>
+                                    <th>Split</th>
+                                    <th>Paid By</th>
+                                    <th>Amount</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="expensesTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 3: MEMBERS -->
+            <section id="view-members" class="view-section">
+                <div class="members-grid" id="membersCardsGrid"></div>
+            </section>
+
+            <!-- VIEW 4: SETTLE UP -->
+            <section id="view-settle" class="view-section">
+                <div class="dashboard-grid">
+                    <div class="card">
+                        <div class="card-head">
+                            <h3>Suggested Transfers (Who Pays Whom)</h3>
+                            <button type="button" class="btn-outline btn-sm" onclick="openCustomSettleModal()">+ Record Custom Payment</button>
+                        </div>
+                        <div id="settlementSuggestions" class="stack-list"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head">
+                            <h3>Completed Settlement History</h3>
+                            <button type="button" class="btn-outline btn-sm" onclick="window.print()">Print Report</button>
+                        </div>
+                        <div id="settlementHistory" class="stack-list"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MOBILE BOTTOM NAV -->
+    <nav class="mobile-nav">
+        <button type="button" class="mob-item active" data-view="dashboard" onclick="switchView('dashboard')">📊<span>Home</span></button>
+        <button type="button" class="mob-item" data-view="expenses" onclick="switchView('expenses')">🧾<span>Bills</span></button>
+        <button type="button" class="mob-fab" onclick="openAddExpenseModal()">+</button>
+        <button type="button" class="mob-item" data-view="members" onclick="switchView('members')">👥<span>Members</span></button>
+        <button type="button" class="mob-item" data-view="settle" onclick="switchView('settle')">🤝<span>Settle</span></button>
+    </nav>
+
+    <!-- MODAL: NEW TRIP -->
+    <div id="tripModal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2>Create New Trip</h2>
+                <button type="button" class="close-btn" onclick="closeModal('tripModal')">&times;</button>
+            </div>
+            <form id="tripForm" class="modal-form">
+                <label>Trip Name</label>
+                <input type="text" id="tripNameInput" placeholder="e.g., Munnar Weekend Escape" required>
+                <label>Destination</label>
+                <input type="text" id="tripDestInput" placeholder="e.g., Kerala">
+                <label>Trip Budget Limit (₹)</label>
+                <input type="number" step="0.01" min="0" id="tripBudgetInput" placeholder="e.g., 20000">
+                <div class="two-fields">
+                    <div>
+                        <label>Start Date</label>
+                        <input type="date" id="tripStartInput">
+                    </div>
+                    <div>
+                        <label>End Date</label>
+                        <input type="date" id="tripEndInput">
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-danger-outline" onclick="deleteCurrentTrip()">Delete Active Trip</button>
+                    <button type="submit" class="btn-primary">Create Trip</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD / EDIT EXPENSE -->
+    <div id="expenseModal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2 id="expenseModalTitle">Add Shared Expense</h2>
+                <button type="button" class="close-btn" onclick="closeModal('expenseModal')">&times;</button>
+            </div>
+            <form id="expenseForm" class="modal-form">
+                <input type="hidden" id="editExpenseId">
+                <div class="two-fields">
+                    <div>
+                        <label>Paid By</label>
+                        <select id="expPaidBy" required></select>
+                    </div>
+                    <div>
+                        <label>Category</label>
+                        <select id="expCategory">
+                            <option value="Food">Food</option>
+                            <option value="Travel">Travel</option>
+                            <option value="Stay">Stay</option>
+                            <option value="Activities">Activities</option>
+                            <option value="Shopping">Shopping</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="two-fields">
+                    <div>
+                        <label>Description</label>
+                        <input type="text" id="expDesc" placeholder="e.g., Dinner, Cab, Tickets" required>
+                    </div>
+                    <div>
+                        <label>Total Amount (₹)</label>
+                        <input type="number" step="0.01" min="0.01" id="expAmount" placeholder="0.00" oninput="renderSplitConfig()" required>
+                    </div>
+                </div>
+                <div class="two-fields">
+                    <div>
+                        <label>Split Method</label>
+                        <select id="expSplitType" onchange="renderSplitConfig()">
+                            <option value="EQUAL">Equal Split</option>
+                            <option value="CUSTOM">Custom Exact Amounts (₹)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Date</label>
+                        <input type="date" id="expDate" required>
+                    </div>
+                </div>
+                <label>Notes (Optional)</label>
+                <input type="text" id="expNotes" placeholder="Add receipt details or remarks">
+
+                <label>Split Breakdown</label>
+                <div id="splitConfigContainer" class="split-config-box"></div>
+                <div id="expenseFormError" class="error-msg"></div>
+
+                <button type="submit" class="btn-primary full-width">Save Expense</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD MEMBER -->
+    <div id="memberModal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2>Add Trip Member</h2>
+                <button type="button" class="close-btn" onclick="closeModal('memberModal')">&times;</button>
+            </div>
+            <form id="memberForm" class="modal-form">
+                <label>Member Name</label>
+                <input type="text" id="memberNameInput" placeholder="e.g., Sneha" required>
+                <label>UPI ID or Phone (Optional)</label>
+                <input type="text" id="memberUpiInput" placeholder="e.g., sneha@okicici">
+                <button type="submit" class="btn-primary full-width">Add to Trip</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: RECORD SETTLEMENT -->
+    <div id="settleModal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2>Record Settlement Payment</h2>
+                <button type="button" class="close-btn" onclick="closeModal('settleModal')">&times;</button>
+            </div>
+            <form id="settleForm" class="modal-form">
+                <label>From (Payer)</label>
+                <select id="settleFromSelect" required></select>
+                <label>To (Receiver)</label>
+                <select id="settleToSelect" required></select>
+                <div class="two-fields">
+                    <div>
+                        <label>Amount (₹)</label>
+                        <input type="number" step="0.01" min="0.01" id="settleAmountInput" required>
+                    </div>
+                    <div>
+                        <label>Payment Mode</label>
+                        <select id="settleModeSelect">
+                            <option value="UPI">UPI</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary full-width">Confirm Payment</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: AUTH -->
+    <div id="authModal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2 id="authModalTitle">Sign In</h2>
+                <button type="button" class="close-btn" onclick="closeModal('authModal')">&times;</button>
+            </div>
+            <p class="muted">Demo account: <strong>demo@splitbill.com</strong> / <strong>demo123</strong></p>
+            <form id="authForm" class="modal-form">
+                <div id="authNameWrap" class="hidden">
+                    <label>Full Name</label>
+                    <input type="text" id="authNameInput" placeholder="Your name">
+                </div>
+                <label>Email</label>
+                <input type="email" id="authEmailInput" value="demo@splitbill.com" required>
+                <label>Password</label>
+                <input type="password" id="authPassInput" value="demo123" required>
+                <div id="authErrorMsg" class="error-msg"></div>
+                <button type="submit" class="btn-primary full-width" id="authSubmitBtn">Sign In</button>
+                <button type="button" class="link-action center-text" onclick="toggleAuthMode()" id="authToggleBtn">Need an account? Register</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
